@@ -6,6 +6,9 @@
  */
 
 import type { ChildProcess } from 'child_process';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { log } from './logging/index.ts';
 import { getAxePath, getBundledAxeEnvironment } from './axe-helpers.ts';
 import type { CommandExecutor } from './execution/index.ts';
@@ -17,6 +20,7 @@ type Session = {
   startedAt: number;
   buffer: string;
   ended: boolean;
+  outputPath: string;
   releaseActivity?: () => void;
 };
 
@@ -109,14 +113,17 @@ async function stopSession(
   await waitForChildToStop(session, options.timeoutMs ?? 5000);
 
   const combinedOutput = session.buffer;
-  const parsedPath = parseLastAbsoluteMp4Path(combinedOutput) ?? undefined;
+  const recordedPath =
+    session.outputPath && existsSync(session.outputPath)
+      ? session.outputPath
+      : (parseLastAbsoluteMp4Path(combinedOutput) ?? undefined);
 
   session.releaseActivity?.();
 
   return {
     sessionId: session.sessionId,
     stdout: combinedOutput,
-    parsedPath,
+    parsedPath: recordedPath,
   };
 }
 
@@ -183,10 +190,23 @@ export async function startSimulatorVideoCapture(
   }
 
   const fps = Number.isFinite(params.fps as number) ? Number(params.fps) : 30;
-  const command = [axeBinary, 'record-video', '--udid', simulatorUuid, '--fps', String(fps)];
+  const outputPath = join(tmpdir(), `mobilebuildmcp-${simulatorUuid}-${Date.now()}.mp4`);
+  const command = [
+    axeBinary,
+    'record-video',
+    '--udid',
+    simulatorUuid,
+    '--fps',
+    String(fps),
+    '--output',
+    outputPath,
+  ];
   const env = helpers.getBundledAxeEnvironment?.() ?? {};
 
-  log('info', `Starting AXe video recording for simulator ${simulatorUuid} at ${fps} fps`);
+  log(
+    'info',
+    `Starting AXe video recording for simulator ${simulatorUuid} at ${fps} fps to ${outputPath}`,
+  );
 
   const result = await executor(command, 'Start Simulator Video Capture', false, { env }, true);
 
@@ -204,6 +224,7 @@ export async function startSimulatorVideoCapture(
     startedAt: Date.now(),
     buffer: '',
     ended: false,
+    outputPath,
     releaseActivity: acquireDaemonActivity('video.capture'),
   };
 

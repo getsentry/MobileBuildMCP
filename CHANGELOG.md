@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Write simulator recordings to a tool-managed temporary file instead of the current working directory, so a recording no longer grows inside the Git checkout before it is exported ([#577](https://github.com/getsentry/MobileBuildMCP/issues/577)).
+
 ## [2.7.1]
 
 ### Changed

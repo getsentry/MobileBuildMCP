@@ -20,7 +20,7 @@ jobs:
       TARGET_DIR: public/schemas/structured-output
     steps:
       - name: Checkout source repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Fail if deploy key is missing
         env:
@@ -33,7 +33,7 @@ jobs:
           fi
 
       - name: Configure SSH for website repository
-        uses: webfactory/ssh-agent@v0.9.0
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.XCODEBUILDMCP_WEBSITE_DEPLOY_KEY }}
 

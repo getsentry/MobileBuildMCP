@@ -22,11 +22,28 @@ describe('parseXcresultTestSummaryCounts', () => {
     });
 
     expect(parseXcresultTestSummaryCounts(summary)).toEqual({
-      passed: 16,
-      failed: 0,
-      skipped: 0,
+      counts: { passed: 16, failed: 0, skipped: 0 },
+      isEmpty: false,
     });
   });
+
+  it.each([
+    { totalTestCount: 0, skippedTests: 0, isEmpty: true },
+    { totalTestCount: undefined, skippedTests: 0, isEmpty: false },
+    { totalTestCount: 1, skippedTests: 0, isEmpty: false },
+    { totalTestCount: 0, skippedTests: 1, isEmpty: false },
+  ])(
+    'checks for an explicit empty result ($totalTestCount total, $skippedTests skipped)',
+    ({ totalTestCount, skippedTests, isEmpty }) => {
+      const summary = JSON.stringify({
+        totalTestCount,
+        passedTests: 0,
+        failedTests: 0,
+        skippedTests,
+      });
+      expect(parseXcresultTestSummaryCounts(summary)?.isEmpty).toBe(isEmpty);
+    },
+  );
 
   it('returns null for malformed JSON summary output', () => {
     expect(parseXcresultTestSummaryCounts('warning: no summary available')).toBeNull();

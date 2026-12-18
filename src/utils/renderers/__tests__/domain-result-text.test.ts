@@ -5,7 +5,7 @@ import type {
   TestResultDomainResult,
   UiActionResultDomainResult,
 } from '../../../types/domain-results.ts';
-import { renderDomainResultTextItems } from '../domain-result-text.ts';
+import { createStreamingFinalItems, renderDomainResultTextItems } from '../domain-result-text.ts';
 
 function buildResultWithDiagnostics(): BuildResultDomainResult {
   return {
@@ -150,6 +150,27 @@ describe('renderDomainResultTextItems', () => {
 
     expect(titles).not.toContain('Warnings (1):');
     expect(titles).toContain('Errors (1):');
+  });
+
+  it('shows the final test error when the result bundle supplies the diagnostic', () => {
+    const error = 'No tests ran. Check the test plan and test filters.';
+    const result: TestResultDomainResult = {
+      kind: 'test-result',
+      didError: true,
+      error,
+      summary: { status: 'FAILED', counts: { passed: 0, failed: 0, skipped: 0 } },
+      artifacts: { xcresultPath: 'artifacts/test.xcresult' },
+      diagnostics: { warnings: [], errors: [{ message: error }], testFailures: [] },
+    };
+
+    expect(createStreamingFinalItems(result)).toContainEqual({
+      type: 'status',
+      level: 'error',
+      message: error,
+    });
+    expect(createStreamingFinalItems({ ...result, error: 'Tests failed' })).not.toContainEqual(
+      expect.objectContaining({ type: 'status', level: 'error' }),
+    );
   });
 
   it('renders prepared test artifacts in build and test results', () => {

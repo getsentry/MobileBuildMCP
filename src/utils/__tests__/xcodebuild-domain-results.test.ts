@@ -52,10 +52,31 @@ describe('xcodebuild-domain-results', () => {
       request: { scheme: 'App' },
     });
 
+    expect(result.didError).toBe(false);
+    expect(result.summary.status).toBe('SUCCEEDED');
     expect(result.artifacts).toMatchObject({
       buildLogPath: '/tmp/build.log',
       xcresultPath: '/tmp/App Tests.xcresult',
     });
+  });
+
+  it('fails a successful command when the result bundle confirms no tests ran', () => {
+    const runState = createXcodebuildRunState({ operation: 'TEST' });
+    const counts = { passed: 0, failed: 0, skipped: 0 };
+    mocks.extractTestSummaryCountsFromXcresult.mockReturnValue({ counts, isEmpty: true });
+
+    const result = createTestDomainResult({
+      started: createStartedPipelineWithState(runState.finalize(true, 1000)),
+      succeeded: true,
+      target: 'simulator',
+      artifacts: { buildLogPath: '/tmp/build.log', xcresultPath: '/tmp/App.xcresult' },
+      request: { scheme: 'App', onlyTesting: ['AppTests/Suite/missing'] },
+    });
+
+    expect(result.didError).toBe(true);
+    expect(result.error).toContain('No tests ran');
+    expect(result.summary).toMatchObject({ status: 'FAILED', counts });
+    expect(result.diagnostics?.errors).toEqual([{ message: result.error }]);
   });
 
   it('does not copy parser-detected xcresult paths into SwiftPM test results', () => {
@@ -94,9 +115,8 @@ describe('xcodebuild-domain-results', () => {
 
   it('uses xcresult top-level declaration counts instead of streamed run counts', () => {
     mocks.extractTestSummaryCountsFromXcresult.mockReturnValue({
-      passed: 16,
-      failed: 0,
-      skipped: 0,
+      counts: { passed: 16, failed: 0, skipped: 0 },
+      isEmpty: false,
     });
 
     const runState = createXcodebuildRunState({ operation: 'TEST' });
@@ -124,6 +144,26 @@ describe('xcodebuild-domain-results', () => {
       '/tmp/Weather.xcresult',
     );
     expect(result.summary.counts).toEqual({ passed: 16, failed: 0, skipped: 0 });
+  });
+
+  it('preserves the original failure when the result bundle is empty', () => {
+    const runState = createXcodebuildRunState({ operation: 'TEST' });
+    mocks.extractTestSummaryCountsFromXcresult.mockReturnValue({
+      counts: { passed: 0, failed: 0, skipped: 0 },
+      isEmpty: true,
+    });
+
+    const result = createTestDomainResult({
+      started: createStartedPipelineWithState(runState.finalize(false, 1000), '/tmp/App.xcresult'),
+      succeeded: false,
+      target: 'device',
+      artifacts: { buildLogPath: '/tmp/build.log' },
+      request: { scheme: 'App' },
+      fallbackErrorMessages: ['Test host failed to launch'],
+    });
+
+    expect(result.error).toBe('Tests failed');
+    expect(result.diagnostics?.rawOutput).toEqual(['Test host failed to launch']);
   });
 
   it('sorts test failures independently of xcodebuild emission order', () => {

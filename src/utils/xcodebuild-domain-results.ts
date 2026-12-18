@@ -415,23 +415,32 @@ export function createTestDomainResult(options: {
     ...options.artifacts,
     ...(xcresultPath ? { xcresultPath } : {}),
   };
-  const counts =
-    (xcresultPath ? extractTestSummaryCountsFromXcresult(xcresultPath) : null) ??
-    createStateTestCounts(state);
+  const xcresult = xcresultPath ? extractTestSummaryCountsFromXcresult(xcresultPath) : null;
+  const counts = xcresult?.counts ?? createStateTestCounts(state);
+  const diagnostics = createTestDiagnostics(
+    state,
+    !options.succeeded,
+    options.fallbackErrorMessages,
+  );
+  let error = options.succeeded ? null : 'Tests failed';
+  if (options.succeeded && xcresult?.isEmpty) {
+    error = 'No tests ran. Check the test plan and test filters.';
+    diagnostics.errors.push({ message: error });
+  }
   const result: TestResultDomainResult = {
     kind: 'test-result',
     request: options.request,
-    didError: !options.succeeded,
-    error: options.succeeded ? null : 'Tests failed',
+    didError: error !== null,
+    error,
     summary: {
-      status: options.succeeded ? 'SUCCEEDED' : 'FAILED',
+      status: error === null ? 'SUCCEEDED' : 'FAILED',
       durationMs,
       ...(counts ? { counts } : {}),
       target: options.target,
     },
     artifacts,
     ...(testSelectionInfo ? { tests: testSelectionInfo } : {}),
-    diagnostics: createTestDiagnostics(state, !options.succeeded, options.fallbackErrorMessages),
+    diagnostics,
     ...(testCases.length > 0 ? { testCases } : {}),
   };
 

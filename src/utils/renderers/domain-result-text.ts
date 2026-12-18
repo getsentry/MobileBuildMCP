@@ -2340,6 +2340,15 @@ export function createBuildLikeTailItems(result: ToolDomainResult): TextRenderab
 export function createStreamingFinalItems(result: ToolDomainResult): TextRenderableItem[] {
   const items: TextRenderableItem[] = [];
 
+  // A test error derived from the finished result bundle was never streamed by xcodebuild.
+  if (
+    result.kind === 'test-result' &&
+    result.error &&
+    result.diagnostics.errors.some((entry) => entry.message === result.error)
+  ) {
+    items.push(createStatus('error', result.error));
+  }
+
   if (
     'diagnostics' in result &&
     result.diagnostics &&

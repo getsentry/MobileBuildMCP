@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Report a failed test run when Xcode exits successfully but the result bundle confirms that zero tests ran ([#517](https://github.com/getsentry/MobileBuildMCP/issues/517)).
+
 ## [2.7.1]
 
 ### Changed

@@ -26,7 +26,12 @@ function isSummaryCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
-export function parseXcresultTestSummaryCounts(raw: string): Counts | null {
+interface XcresultTestCounts {
+  counts: Counts;
+  isEmpty: boolean;
+}
+
+export function parseXcresultTestSummaryCounts(raw: string): XcresultTestCounts | null {
   let summary: XcresultTestSummary;
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -49,13 +54,15 @@ export function parseXcresultTestSummaryCounts(raw: string): Counts | null {
   }
 
   return {
-    passed: passedTests,
-    failed: failedTests,
-    skipped: skippedTests,
+    counts: { passed: passedTests, failed: failedTests, skipped: skippedTests },
+    isEmpty:
+      summary.totalTestCount === 0 && passedTests === 0 && failedTests === 0 && skippedTests === 0,
   };
 }
 
-export function extractTestSummaryCountsFromXcresult(xcresultPath: string): Counts | null {
+export function extractTestSummaryCountsFromXcresult(
+  xcresultPath: string,
+): XcresultTestCounts | null {
   try {
     const output = execFileSync(
       'xcrun',
